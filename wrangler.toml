@@ -6,4 +6,4 @@ pages_build_output_dir = "dist"
 # 並將產生的 Namespace ID 填入下方 id 欄位，或在 Pages 專案設定 → Functions → KV Namespace Bindings 直接綁定。
 [[kv_namespaces]]
 binding = "FLIGHTS_KV"
-id = "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"
+id = "cdc4ca73bd434832acd139144c9c7bdd"
