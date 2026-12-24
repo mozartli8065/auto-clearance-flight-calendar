@@ -12,5 +12,5 @@
     "skipLibCheck": true,
     "isolatedModules": true
   },
-  "include": ["./**/*.ts", "./env.d.ts", "../shared/**/*.ts"]
+  "include": ["./**/*.ts", "./env.d.ts", "../shared/**/*.ts", "../worker/**/*.ts"]
 }

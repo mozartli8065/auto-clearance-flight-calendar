@@ -5,7 +5,17 @@ interface KVNamespace {
   delete(key: string): Promise<void>;
 }
 
+interface Fetcher {
+  fetch(input: Request | string, init?: RequestInit): Promise<Response>;
+}
+
+interface ExecutionContext {
+  waitUntil(promise: Promise<unknown>): void;
+  passThroughOnException(): void;
+}
+
 interface Env {
+  ASSETS?: Fetcher;
   FLIGHTS_KV?: KVNamespace;
   SYNC_SECRET?: string;
   TRIGGER_PIN?: string;

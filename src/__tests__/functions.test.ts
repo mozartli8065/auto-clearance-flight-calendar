@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { onRequestGet as flightsGet } from '../../functions/api/flights';
 import { onRequestPost as syncPost } from '../../functions/api/sync';
 import { onRequestPost as triggerPost } from '../../functions/api/trigger';
+import worker from '../../worker/index';
 import { fetchFlightPayload } from '../services/api';
 import { KV_LATEST_KEY } from '../../shared/cfUtils';
 import type { FlightPayload } from '../types/flight';
@@ -173,6 +174,84 @@ describe('Cloudflare Pages Functions API', () => {
     );
     const failRes = await triggerPost(makeCtx(req(), env));
     expect(failRes.status).toBe(502);
+  });
+});
+
+describe('Cloudflare Workers Static Assets 入口 (worker/index.ts)', () => {
+  const execCtx = {
+    waitUntil: () => {},
+    passThroughOnException: () => {},
+  };
+
+  it('正確路由 /api/* 端點、處理 405/404 並將靜態資源交給 ASSETS binding', async () => {
+    const kv = createMemoryKV();
+    const assetsFetch = vi.fn(async () => new Response('<html>SPA</html>', { status: 200 }));
+    const env = {
+      ASSETS: { fetch: assetsFetch },
+      FLIGHTS_KV: kv,
+      SYNC_SECRET: 'secret-123',
+      GITHUB_PAT: 'ghp_test',
+      GITHUB_REPO: 'demo/flight-calendar',
+      TRIGGER_PIN: '202699',
+    };
+
+    const emptyFlights = await worker.fetch(
+      new Request('https://app.workers.dev/api/flights'),
+      env,
+      execCtx,
+    );
+    expect(emptyFlights.status).toBe(404);
+
+    const wrongMethod = await worker.fetch(
+      new Request('https://app.workers.dev/api/sync', { method: 'GET' }),
+      env,
+      execCtx,
+    );
+    expect(wrongMethod.status).toBe(405);
+
+    const syncRes = await worker.fetch(
+      new Request('https://app.workers.dev/api/sync', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Sync-Secret': 'secret-123' },
+        body: JSON.stringify(samplePayload),
+      }),
+      env,
+      execCtx,
+    );
+    expect(syncRes.status).toBe(200);
+
+    const flightsOk = await worker.fetch(
+      new Request('https://app.workers.dev/api/flights'),
+      env,
+      execCtx,
+    );
+    expect(flightsOk.status).toBe(200);
+
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(new Response(null, { status: 204 }));
+    const triggerRes = await worker.fetch(
+      new Request('https://app.workers.dev/api/trigger', {
+        method: 'POST',
+        headers: { 'X-Trigger-Pin': '202699' },
+      }),
+      env,
+      execCtx,
+    );
+    expect(triggerRes.status).toBe(202);
+
+    const unknownApi = await worker.fetch(
+      new Request('https://app.workers.dev/api/unknown'),
+      env,
+      execCtx,
+    );
+    expect(unknownApi.status).toBe(404);
+
+    const pageRes = await worker.fetch(
+      new Request('https://app.workers.dev/calendar'),
+      env,
+      execCtx,
+    );
+    expect(pageRes.status).toBe(200);
+    expect(assetsFetch).toHaveBeenCalledTimes(1);
   });
 });
 
