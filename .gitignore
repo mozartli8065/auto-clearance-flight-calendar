@@ -1,0 +1,24 @@
+# Node / Vite
+node_modules/
+dist/
+dist-ssr/
+*.local
+
+# Environment & Secrets
+.env
+.dev.vars
+.wrangler/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.venv/
+venv/
+env/
+
+# Logs & OS
+*.log
+.DS_Store
+Thumbs.db

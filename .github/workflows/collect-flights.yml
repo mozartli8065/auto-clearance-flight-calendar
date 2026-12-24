@@ -1,0 +1,89 @@
+name: Auto Collect Clearance Flights
+
+on:
+  schedule:
+    # 台灣時間 CST (UTC+8) 每日 08:00 / 13:00 / 19:00 / 23:00
+    - cron: '0 0,5,11,15 * * *'
+  workflow_dispatch:
+    inputs:
+      only_source:
+        description: '選填：僅抓取單一來源 id（例如 kkday_planned）'
+        required: false
+        type: string
+        default: ''
+      skip_notify:
+        description: '選填：略過 Telegram / Discord 推播通知'
+        required: false
+        type: boolean
+        default: false
+
+concurrency:
+  group: collect-flights
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  collect:
+    name: 抓取清倉機票並同步至 Cloudflare KV
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: 檢出程式碼
+        uses: actions/checkout@v4
+
+      - name: 設定 Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+          cache-dependency-path: scripts/requirements.txt
+
+      - name: 安裝 Python 相依套件
+        run: python -m pip install --upgrade pip && pip install -r scripts/requirements.txt
+
+      - name: 取得 Playwright 版本（用於快取鍵）
+        id: playwright-ver
+        run: |
+          VER=$(python -c "import importlib.metadata; print(importlib.metadata.version('playwright'))")
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
+
+      - name: 快取 Playwright Chromium 瀏覽器
+        id: playwright-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright-ver.outputs.version }}
+
+      - name: 安裝 Chromium 與系統相依套件
+        run: |
+          if [ "${{ steps.playwright-cache.outputs.cache-hit }}" != "true" ]; then
+            python -m playwright install --with-deps chromium
+          else
+            python -m playwright install-deps chromium
+          fi
+
+      - name: 執行蒐集引擎單元測試
+        run: python -m pytest scripts/tests/test_collector.py -v
+
+      - name: 執行清倉機票抓取與推送
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          SYNC_ENDPOINT: ${{ secrets.SYNC_ENDPOINT }}
+          SYNC_SECRET: ${{ secrets.SYNC_SECRET }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          ONLY_SOURCE: ${{ github.event.inputs.only_source }}
+          SKIP_NOTIFY: ${{ github.event.inputs.skip_notify }}
+        run: |
+          ARGS="--push"
+          if [ -n "$ONLY_SOURCE" ]; then
+            ARGS="$ARGS --only-source $ONLY_SOURCE"
+          fi
+          if [ "$SKIP_NOTIFY" = "true" ]; then
+            ARGS="$ARGS --skip-notify"
+          fi
+          python scripts/run_collector.py $ARGS

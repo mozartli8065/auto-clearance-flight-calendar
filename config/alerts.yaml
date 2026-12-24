@@ -1,0 +1,20 @@
+# 個人低價推播門檻設定（Telegram / Discord）
+#
+# 匹配規則說明：
+#   - 僅針對「本次新上架」或「新降價」且價格 <= max_price 的機票觸發推播，
+#     避免每次排程重複轟炸同一張票。
+#   - 每條規則可指定 destination（精準匹配目的地標準中文名）或 region（區域代碼：
+#     japan / korea / se_asia / hk_mo_cn / long_haul / other）。
+#   - 同一張機票即使同時命中多條規則，每次執行也只會推播一次。
+
+rules:
+  - destination: "東京"
+    max_price: 8000
+  - destination: "大阪"
+    max_price: 8000
+  - destination: "沖繩"
+    max_price: 6000
+  - destination: "首爾"
+    max_price: 6500
+  - region: "se_asia"
+    max_price: 7000

@@ -1,0 +1,9 @@
+name = "auto-clearance-flight-calendar"
+compatibility_date = "2026-01-01"
+pages_build_output_dir = "dist"
+
+# 請於 Cloudflare Dashboard 建立名為 FLIGHTS_KV 的 KV Namespace，
+# 並將產生的 Namespace ID 填入下方 id 欄位，或在 Pages 專案設定 → Functions → KV Namespace Bindings 直接綁定。
+[[kv_namespaces]]
+binding = "FLIGHTS_KV"
+id = "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"
